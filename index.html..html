@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dice Duel: Gambling Arena</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #1a1a1a; color: white; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+        .container { background: #2c3e50; padding: 20px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); width: 90%; max-width: 500px; }
+        h1 { color: #f1c40f; margin-bottom: 10px; }
+        .balance-box { font-size: 24px; font-weight: bold; margin: 20px 0; padding: 10px; background: #27ae60; border-radius: 10px; }
+        .dice-area { display: flex; justify-content: space-around; margin: 30px 0; }
+        .dice { font-size: 80px; background: white; color: #333; width: 100px; height: 100px; line-height: 100px; border-radius: 15px; box-shadow: inset 0 0 10px rgba(0,0,0,0.2); }
+        .controls { margin: 20px 0; }
+        input[type="number"] { padding: 10px; border-radius: 5px; border: none; width: 100px; font-size: 16px; }
+        button { padding: 10px 20px; font-size: 16px; cursor: pointer; border: none; border-radius: 5px; background: #e67e22; color: white; font-weight: bold; transition: 0.3s; }
+        button:hover { background: #d35400; transform: scale(1.05); }
+        .leaderboard { margin-top: 30px; width: 100%; border-top: 2px solid #555; padding-top: 20px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 8px; border-bottom: 1px solid #444; }
+        th { color: #f1c40f; }
+        .win { color: #2ecc71; font-weight: bold; }
+        .loss { color: #e74c3c; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🎲 Dice Duel</h1>
+    <p>Masukkan Nama untuk Bermain:</p>
+    <input type="text" id="playerName" placeholder="Nama Kamu" style="padding: 8px; border-radius: 5px; margin-bottom: 10px;">
+    
+    <div class="balance-box">Saldo: <span id="balance">1000</span> Poin</div>
+
+    <div class="dice-area">
+        <div>
+            <p>Kamu</p>
+            <div id="playerDice" class="dice">?</div>
+        </div>
+        <div>
+            <p>Lawan (AI)</p>
+            <div id="aiDice" class="dice">?</div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <label>Taruhan:</label>
+        <input type="number" id="betAmount" value="100" min="10">
+        <button onclick="playGame()">ROLL!</button>
+    </div>
+
+    <p id="gameMessage" style="height: 20px; font-weight: bold;"></p>
+
+    <div class="leaderboard">
+        <h3>🏆 Leaderboard (Poin Tertinggi)</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Peringkat</th>
+                    <th>Nama</th>
+                    <th>Poin</th>
+                </tr>
+            </thead>
+            <tbody id="leaderboardBody">
+                <!-- Data Leaderboard Muncul di Sini -->
+            </tbody>
+        </table>
+        <button onclick="clearLeaderboard()" style="background: #c0392b; font-size: 12px; margin-top: 10px;">Reset Leaderboard</button>
+    </div>
+</div>
+
+<script>
+    let balance = parseInt(localStorage.getItem('currentBalance')) || 1000;
+    const diceIcons = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+
+    document.getElementById('balance').innerText = balance;
+    updateLeaderboardUI();
+
+    function playGame() {
+        const name = document.getElementById('playerName').value.trim();
+        const bet = parseInt(document.getElementById('betAmount').value);
+        const msg = document.getElementById('gameMessage');
+
+        if (!name) { alert("Masukkan nama kamu dulu!"); return; }
+        if (bet > balance) { alert("Saldo tidak cukup!"); return; }
+        if (bet <= 0) { alert("Taruhan minimal 10!"); return; }
+
+        // Roll Dice
+        const playerRoll = Math.floor(Math.random() * 6) + 1;
+        const aiRoll = Math.floor(Math.random() * 6) + 1;
+
+        document.getElementById('playerDice').innerText = diceIcons[playerRoll - 1];
+        document.getElementById('aiDice').innerText = diceIcons[aiRoll - 1];
+
+        if (playerRoll > aiRoll) {
+            balance += bet;
+            msg.innerText = MENANG! +${bet} Poin;
+            msg.className = "win";
+        } else if (playerRoll < aiRoll) {
+            balance -= bet;
+            msg.innerText = KALAH! -${bet} Poin;
+            msg.className = "loss";
+        } else {
+            msg.innerText = "SERI! Saldo tetap.";
+            msg.className = "";
+        }
+
+        document.getElementById('balance').innerText = balance;
+        localStorage.setItem('currentBalance', balance);
+        saveToLeaderboard(name, balance);
+
+        if (balance <= 0) {
+            alert("Game Over! Saldo kamu habis. Saldo direset ke 1000.");
+            balance = 1000;
+            document.getElementById('balance').innerText = balance;
+            localStorage.setItem('currentBalance', balance);
+        }
+    }
+
+    function saveToLeaderboard(name, score) {
+        let leaderboard = JSON.parse(localStorage.getItem('diceLeaderboard')) || [];
+        
+        // Cari apakah player sudah ada
+        let playerEntry = leaderboard.find(entry => entry.name === name);
+        if (playerEntry) {
+            if (score > playerEntry.score) playerEntry.score = score;
+        } else {
+            leaderboard.push({ name, score });
+        }
+
+        // Urutkan dari yang terbesar
+        leaderboard.sort((a, b) => b.score - a.score);
+        // Ambil top 5 saja
+        leaderboard = leaderboard.slice(0, 5);
+
+        localStorage.setItem('diceLeaderboard', JSON.stringify(leaderboard));
+        updateLeaderboardUI();
+    }
+
+    function updateLeaderboardUI() {
+        const leaderboard = JSON.parse(localStorage.getItem('diceLeaderboard')) || [];
+        const tbody = document.getElementById('leaderboardBody');
+        tbody.innerHTML = "";
+
+        leaderboard.forEach((entry, index) => {
+            const row = `<tr>
+                <td>${index + 1}</td>
+                <td>${entry.name}</td>
+                <td>${entry.score}</td>
+            </tr>`;
+            tbody.innerHTML += row;
+        });
+    }
+
+    function clearLeaderboard() {
+        if(confirm("Hapus semua data leaderboard?")) {
+            localStorage.removeItem('diceLeaderboard');
+            updateLeaderboardUI();
+        }
+    }
+</script>
+
+</body>
+</html>
